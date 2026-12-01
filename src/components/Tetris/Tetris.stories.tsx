@@ -13,6 +13,8 @@ const meta: Meta<typeof Tetris> = {
     colors: { control: "object" },
     rotate: { control: "boolean" },
     interactive: { control: "boolean" },
+    sound: { control: "boolean" },
+    volume: { control: { type: "range", min: 0, max: 1, step: 0.05 } },
   },
   args: {
     count: 18,
@@ -20,6 +22,8 @@ const meta: Meta<typeof Tetris> = {
     opacity: 0.5,
     rotate: true,
     interactive: true,
+    sound: false,
+    volume: 0.5,
   },
 };
 
@@ -36,6 +40,15 @@ const Stage = ({ children }: { children: React.ReactNode }) => (
 );
 
 export const Default: Story = {
+  render: (args) => (
+    <Stage>
+      <Tetris {...args} />
+    </Stage>
+  ),
+};
+
+export const WithSound: Story = {
+  args: { sound: true },
   render: (args) => (
     <Stage>
       <Tetris {...args} />

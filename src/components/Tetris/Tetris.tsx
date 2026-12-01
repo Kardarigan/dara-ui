@@ -3,6 +3,8 @@ import {
   backgroundLayerStyle,
   backgroundCanvasStyle,
 } from "../shared/backgroundLayer";
+import { useBackgroundAudio } from "../shared/useBackgroundAudio";
+import { createTetrisAudio } from "./tetrisAudio";
 
 export interface TetrisProps {
   /**
@@ -56,6 +58,17 @@ export interface TetrisProps {
    * @default 1
    */
   interactionStrength?: number;
+  /**
+   * Synthesized retro chiptune that loops while the layer is mounted
+   * Starts after the first user interaction when the browser requires it
+   * @default false
+   */
+  sound?: boolean;
+  /**
+   * Sound volume (0-1)
+   * @default 0.5
+   */
+  volume?: number;
   /**
    * Additional className
    */
@@ -185,6 +198,7 @@ const rotateCells = (cells: number[][]) => {
  * - Theme-aware default colors that follow the active theme tokens
  * - One color or many, passed as a string or an array
  * - Layer opacity and blur control
+ * - Optional synthesized chiptune melody, no audio files
  * - Optional mouse interaction that pushes pieces away from the pointer
  * - Pauses while the tab is hidden and respects reduced motion
  * - Sized by its own fixed box, so it can never stretch the page
@@ -201,6 +215,8 @@ export const Tetris: React.FC<TetrisProps> = React.memo(
     interactive = true,
     interactionRadius = 160,
     interactionStrength = 1,
+    sound = false,
+    volume = 0.5,
     className = "",
   }) => {
     const wrapperRef = useRef<HTMLDivElement>(null);
@@ -226,6 +242,8 @@ export const Tetris: React.FC<TetrisProps> = React.memo(
       interactionRadius,
       interactionStrength,
     };
+
+    useBackgroundAudio(createTetrisAudio, sound, volume);
 
     useEffect(() => {
       const wrapper = wrapperRef.current;
