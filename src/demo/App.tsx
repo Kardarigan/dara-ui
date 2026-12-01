@@ -8,6 +8,7 @@ import {
   GradientRing,
   I18nProvider,
   LanguageChanger,
+  Matrix,
   Navbar,
   NoiseOverlay,
   PageLoaderProvider,
@@ -54,6 +55,7 @@ const backgroundValues = [
   "particles",
   "rain",
   "tetris",
+  "matrix",
   "glow",
   "none",
 ] as const;
@@ -103,6 +105,8 @@ const toRainCount = (density: number) => Math.round(60 + density * 7);
 
 const toTetrisCount = (density: number) => Math.round(8 + density * 0.4);
 
+const toMatrixDensity = (density: number) => 0.15 + density * 0.008;
+
 const toGlowIntensity = (density: number) => 0.1 + density * 0.005;
 
 const toBlur = (value: number) => Math.round(value * 0.2);
@@ -137,7 +141,10 @@ function Shell() {
       backgroundValues.map((value) => ({
         value,
         label:
-          value === "rain" || value === "glow" || value === "tetris"
+          value === "rain" ||
+          value === "glow" ||
+          value === "tetris" ||
+          value === "matrix"
             ? t(`demoControls.${value}`)
             : t(`demo.backgrounds.${value}`),
       })),
@@ -181,6 +188,13 @@ function Shell() {
         <Tetris
           opacity={opacity / 100}
           count={toTetrisCount(density)}
+          blur={toBlur(blur)}
+        />
+      )}
+      {background === "matrix" && (
+        <Matrix
+          opacity={opacity / 100}
+          density={toMatrixDensity(density)}
           blur={toBlur(blur)}
         />
       )}

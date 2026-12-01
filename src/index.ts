@@ -166,6 +166,9 @@ export type { RainProps } from "./components/Rain/Rain";
 export { Tetris } from "./components/Tetris/Tetris";
 export type { TetrisProps } from "./components/Tetris/Tetris";
 
+export { Matrix } from "./components/Matrix/Matrix";
+export type { MatrixProps } from "./components/Matrix/Matrix";
+
 export { Topography } from "./components/Topography/Topography";
 export type { TopographyProps } from "./components/Topography/Topography";
 
