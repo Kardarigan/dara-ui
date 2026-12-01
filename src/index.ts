@@ -169,6 +169,9 @@ export type { TetrisProps } from "./components/Tetris/Tetris";
 export { Matrix } from "./components/Matrix/Matrix";
 export type { MatrixProps } from "./components/Matrix/Matrix";
 
+export { Globe } from "./components/Globe/Globe";
+export type { GlobeProps } from "./components/Globe/Globe";
+
 export { Topography } from "./components/Topography/Topography";
 export type { TopographyProps } from "./components/Topography/Topography";
 
