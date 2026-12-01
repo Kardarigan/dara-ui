@@ -7,6 +7,7 @@ import React, {
   useMemo,
   useId,
 } from "react";
+import { createPortal } from "react-dom";
 
 export interface DropdownOption {
   /**
@@ -101,11 +102,23 @@ export interface DropdownProps {
 // GLASS SURFACE
 // ============================================
 const selectionSurface: React.CSSProperties = {
-  background: "color-mix(in srgb, var(--color-bg-elevated) 55%, transparent)",
-  border: "1px solid var(--glass-border-strong)",
+  boxShadow: "inset 0 1px 0 var(--glass-highlight)",
 };
 
+const ringShadow = (color: string): string =>
+  `0 0 0 3px color-mix(in srgb, ${color} 20%, transparent), 0 14px 40px color-mix(in srgb, var(--shadow-color) 13%, transparent), inset 0 1px 0 var(--glass-highlight)`;
+
+const MENU_GAP = 6;
+const MENU_Z_INDEX = 10003;
+
 type MenuPlacement = "top" | "bottom";
+
+interface MenuPosition {
+  top?: number;
+  bottom?: number;
+  left: number;
+  width: number;
+}
 
 interface IndicatorPosition {
   top: number;
@@ -140,9 +153,15 @@ export const Dropdown = React.forwardRef<HTMLDivElement, DropdownProps>(
       defaultValue,
     );
     const [isOpen, setIsOpen] = useState(false);
+    const [isFocused, setIsFocused] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
     const [activeIndex, setActiveIndex] = useState(-1);
     const [menuPlacement, setMenuPlacement] = useState<MenuPlacement>("bottom");
+    const [menuPosition, setMenuPosition] = useState<MenuPosition>({
+      top: -9999,
+      left: -9999,
+      width: 0,
+    });
     const [indicator, setIndicator] = useState<IndicatorPosition>({
       top: 0,
       height: 0,
@@ -150,6 +169,8 @@ export const Dropdown = React.forwardRef<HTMLDivElement, DropdownProps>(
     });
 
     const dropdownRef = useRef<HTMLDivElement>(null);
+    const triggerRef = useRef<HTMLButtonElement>(null);
+    const menuRef = useRef<HTMLDivElement>(null);
     const searchInputRef = useRef<HTMLInputElement>(null);
     const optionsListRef = useRef<HTMLDivElement>(null);
     const typeaheadRef = useRef({ value: "", time: 0 });
@@ -192,21 +213,48 @@ export const Dropdown = React.forwardRef<HTMLDivElement, DropdownProps>(
       return -1;
     }, []);
 
+    // Place the menu under or over the trigger
+    const positionMenu = useCallback((placement: MenuPlacement) => {
+      const trigger = triggerRef.current;
+      if (!trigger) return;
+
+      const rect = trigger.getBoundingClientRect();
+      const next: MenuPosition =
+        placement === "bottom"
+          ? { top: rect.bottom + MENU_GAP, left: rect.left, width: rect.width }
+          : {
+              bottom: window.innerHeight - rect.top + MENU_GAP,
+              left: rect.left,
+              width: rect.width,
+            };
+
+      setMenuPosition((current) =>
+        current.top === next.top &&
+        current.bottom === next.bottom &&
+        current.left === next.left &&
+        current.width === next.width
+          ? current
+          : next,
+      );
+    }, []);
+
     // Open dropdown and determine its position
     const openDropdown = useCallback(() => {
       if (disabled || isOpen) return;
 
-      const trigger = dropdownRef.current?.querySelector("button");
+      let placement: MenuPlacement = "bottom";
+      const trigger = triggerRef.current;
       if (trigger) {
         const rect = trigger.getBoundingClientRect();
         const spaceBelow = window.innerHeight - rect.bottom;
         const spaceAbove = rect.top;
 
-        setMenuPlacement(
-          spaceBelow < 260 && spaceAbove > spaceBelow ? "top" : "bottom",
-        );
+        placement =
+          spaceBelow < 260 && spaceAbove > spaceBelow ? "top" : "bottom";
       }
 
+      setMenuPlacement(placement);
+      positionMenu(placement);
       setSearchTerm("");
       setActiveIndex(
         selectedIndex >= 0
@@ -218,6 +266,7 @@ export const Dropdown = React.forwardRef<HTMLDivElement, DropdownProps>(
       disabled,
       isOpen,
       selectedIndex,
+      positionMenu,
       getFirstEnabledIndex,
       filteredOptions,
     ]);
@@ -384,10 +433,11 @@ export const Dropdown = React.forwardRef<HTMLDivElement, DropdownProps>(
     // Close dropdown when clicking outside
     useEffect(() => {
       const handlePointerDown = (event: PointerEvent) => {
-        if (
-          dropdownRef.current &&
-          !dropdownRef.current.contains(event.target as Node)
-        ) {
+        const target = event.target as Node;
+        const insideTrigger = dropdownRef.current?.contains(target);
+        const insideMenu = menuRef.current?.contains(target);
+
+        if (!insideTrigger && !insideMenu) {
           closeDropdown();
         }
       };
@@ -400,6 +450,20 @@ export const Dropdown = React.forwardRef<HTMLDivElement, DropdownProps>(
         document.removeEventListener("pointerdown", handlePointerDown);
       };
     }, [isOpen, closeDropdown]);
+
+    // Keep the menu attached to the trigger
+    useEffect(() => {
+      if (!isOpen) return;
+
+      const update = () => positionMenu(menuPlacement);
+      window.addEventListener("resize", update);
+      window.addEventListener("scroll", update, true);
+
+      return () => {
+        window.removeEventListener("resize", update);
+        window.removeEventListener("scroll", update, true);
+      };
+    }, [isOpen, menuPlacement, positionMenu]);
 
     // Focus search input when opened
     useEffect(() => {
@@ -491,6 +555,184 @@ export const Dropdown = React.forwardRef<HTMLDivElement, DropdownProps>(
     // Get display label
     const displayLabel = selectedOption?.label || placeholder;
 
+    const triggerBorder = error
+      ? "var(--color-danger)"
+      : isOpen || isFocused
+        ? "var(--color-primary)"
+        : undefined;
+
+    const menu = (
+      <div
+        ref={menuRef}
+        aria-hidden={!isOpen}
+        className={`
+          glass p-1.5
+          ${
+            isOpen
+              ? "opacity-100 translate-y-0 scale-100 visible pointer-events-auto"
+              : `opacity-0 scale-[0.98] invisible pointer-events-none ${
+                  menuPlacement === "bottom"
+                    ? "-translate-y-1.5"
+                    : "translate-y-1.5"
+                }`
+          }
+        `}
+        style={{
+          position: "fixed",
+          top: menuPosition.top,
+          bottom: menuPosition.bottom,
+          left: menuPosition.left,
+          width: menuPosition.width,
+          zIndex: MENU_Z_INDEX,
+          borderRadius: "var(--radius-md)",
+          transformOrigin:
+            menuPlacement === "bottom" ? "top center" : "bottom center",
+          transition:
+            "opacity 200ms var(--ease-in-out), transform 200ms var(--ease-in-out), visibility 200ms var(--ease-in-out)",
+        }}
+      >
+        {/* Search Input */}
+        {searchable && (
+          <div className="px-1 pb-2 mb-1 border-b border-[var(--glass-border-strong)]">
+            <label htmlFor={`${dropdownId}-search`} className="sr-only">
+              {searchPlaceholder}
+            </label>
+            <input
+              ref={searchInputRef}
+              id={`${dropdownId}-search`}
+              type="text"
+              role="searchbox"
+              value={searchTerm}
+              onChange={(event) => {
+                setSearchTerm(event.target.value);
+                setActiveIndex(-1);
+              }}
+              onKeyDown={handleKeyDown}
+              placeholder={searchPlaceholder}
+              className={`
+                w-full font-sans
+                text-[var(--color-text-primary)]
+                placeholder:text-[var(--color-text-tertiary)]
+                border border-[var(--glass-border-strong)]
+                rounded-[var(--radius-sm)]
+                outline-none
+                focus:border-[var(--color-primary)]
+                focus:ring-2 focus:ring-[var(--color-primary)]/15
+                transition-colors duration-150
+                ${sizeStyles[size].search}
+              `}
+              style={{
+                background:
+                  "color-mix(in srgb, var(--color-bg-tertiary) 55%, transparent)",
+              }}
+              onClick={(event) => event.stopPropagation()}
+            />
+          </div>
+        )}
+
+        {/* Options */}
+        <div
+          ref={optionsListRef}
+          id={listboxId}
+          className="relative max-h-56 overflow-y-auto overscroll-contain py-0.5"
+          role="listbox"
+          aria-label={label || "Dropdown options"}
+        >
+          {filteredOptions.length === 0 ? (
+            <div
+              className={`${sizeStyles[size].option} text-[var(--color-text-tertiary)] text-center`}
+            >
+              No options found
+            </div>
+          ) : (
+            <>
+              <div
+                aria-hidden="true"
+                className="glass left-1 right-1 pointer-events-none"
+                style={{
+                  ...selectionSurface,
+                  position: "absolute",
+                  borderRadius: "calc(var(--radius-md) - 2px)",
+                  top: indicator.top,
+                  height: indicator.height,
+                  opacity: isOpen && indicator.visible ? 1 : 0,
+                  transition:
+                    "top 240ms cubic-bezier(0.2, 0.8, 0.2, 1), height 180ms ease, opacity 140ms ease",
+                }}
+              />
+
+              {filteredOptions.map((option, index) => {
+                const isSelected = option.value === selectedValue;
+
+                return (
+                  <div
+                    key={option.value}
+                    id={`${dropdownId}-option-${index}`}
+                    data-option-index={index}
+                    role="option"
+                    aria-selected={isSelected}
+                    aria-disabled={option.disabled || undefined}
+                    onClick={() => selectOption(option)}
+                    onMouseEnter={() => {
+                      if (!option.disabled) setActiveIndex(index);
+                    }}
+                    className={`
+                      relative z-[1] w-full flex items-center gap-2 text-left
+                      rounded-[calc(var(--radius-md)-2px)]
+                      ${sizeStyles[size].option}
+                      transition-colors duration-150
+                      ${
+                        option.disabled
+                          ? "opacity-40 cursor-not-allowed"
+                          : "cursor-pointer"
+                      }
+                      ${
+                        isSelected
+                          ? "text-[var(--color-primary)]"
+                          : "text-[var(--color-text-primary)]"
+                      }
+                    `}
+                  >
+                    {option.icon && (
+                      <span
+                        className="flex-shrink-0 inline-flex"
+                        aria-hidden="true"
+                      >
+                        {option.icon}
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1 truncate" dir="auto">
+                      {option.label}
+                    </span>
+                    {isSelected && (
+                      <span
+                        className="ml-auto text-[var(--color-primary)] flex-shrink-0"
+                        aria-hidden="true"
+                      >
+                        <svg
+                          className={`${iconSizes[size]} opacity-90`}
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                          strokeWidth={2.5}
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            d="M5 13l4 4L19 7"
+                          />
+                        </svg>
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </>
+          )}
+        </div>
+      </div>
+    );
+
     return (
       <div
         ref={ref}
@@ -515,30 +757,31 @@ export const Dropdown = React.forwardRef<HTMLDivElement, DropdownProps>(
         <div ref={dropdownRef} className="relative w-full">
           {/* Trigger Button */}
           <button
+            ref={triggerRef}
             id={triggerId}
             type="button"
             onClick={toggleDropdown}
             onKeyDown={handleKeyDown}
+            onFocus={() => setIsFocused(true)}
+            onBlur={() => setIsFocused(false)}
             disabled={disabled}
             className={`
+              glass
               w-full flex items-center justify-between gap-2
               font-sans text-[var(--color-text-primary)]
-              transition-all duration-[var(--transition-fast)]
-              rounded-[var(--radius-md)]
+              focus:outline-none
               ${sizeStyles[size].trigger}
-              ${
-                disabled
-                  ? "opacity-60 cursor-not-allowed bg-[var(--color-bg-tertiary)]"
-                  : "cursor-pointer bg-[var(--glass-bg)] hover:bg-[var(--color-bg-elevated)]"
-              }
-              ${
-                error
-                  ? "border border-[var(--color-danger)] focus:border-[var(--color-danger)]"
-                  : "border border-[var(--glass-border-strong)] focus:border-[var(--color-primary)]"
-              }
-              focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]/20
-              ${isOpen ? "border-[var(--color-primary)]" : ""}
+              ${disabled ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}
             `}
+            style={{
+              borderRadius: "var(--radius-md)",
+              borderColor: triggerBorder,
+              boxShadow: isFocused
+                ? ringShadow(
+                    error ? "var(--color-danger)" : "var(--color-primary)",
+                  )
+                : undefined,
+            }}
             aria-labelledby={label ? labelId : undefined}
             aria-haspopup="listbox"
             aria-controls={listboxId}
@@ -591,178 +834,7 @@ export const Dropdown = React.forwardRef<HTMLDivElement, DropdownProps>(
           </button>
 
           {/* Dropdown Menu */}
-          <div
-            aria-hidden={!isOpen}
-            className={`
-              glass
-              z-50 absolute w-full
-              ${menuPlacement === "bottom" ? "top-full mt-1.5" : "bottom-full mb-1.5"}
-              rounded-[var(--radius-md)] p-1.5
-              ${
-                isOpen
-                  ? "opacity-100 translate-y-0 scale-100 visible pointer-events-auto"
-                  : `opacity-0 scale-[0.98] invisible pointer-events-none ${
-                      menuPlacement === "bottom"
-                        ? "-translate-y-1.5"
-                        : "translate-y-1.5"
-                    }`
-              }
-            `}
-            style={{
-              position: "absolute",
-              zIndex: 50,
-              borderRadius: "var(--radius-md)",
-              transformOrigin:
-                menuPlacement === "bottom" ? "top center" : "bottom center",
-              transition:
-                "opacity 200ms var(--ease-in-out), transform 200ms var(--ease-in-out), visibility 200ms var(--ease-in-out)",
-            }}
-          >
-            {/* Search Input */}
-            {searchable && (
-              <div className="px-1 pb-2 mb-1 border-b border-[var(--glass-border-strong)]">
-                <label htmlFor={`${dropdownId}-search`} className="sr-only">
-                  {searchPlaceholder}
-                </label>
-                <input
-                  ref={searchInputRef}
-                  id={`${dropdownId}-search`}
-                  type="text"
-                  role="searchbox"
-                  value={searchTerm}
-                  onChange={(event) => {
-                    setSearchTerm(event.target.value);
-                    setActiveIndex(-1);
-                  }}
-                  onKeyDown={handleKeyDown}
-                  placeholder={searchPlaceholder}
-                  className={`
-                    w-full font-sans
-                    text-[var(--color-text-primary)]
-                    placeholder:text-[var(--color-text-tertiary)]
-                    border border-[var(--glass-border-strong)]
-                    rounded-[var(--radius-sm)]
-                    outline-none
-                    focus:border-[var(--color-primary)]
-                    focus:ring-2 focus:ring-[var(--color-primary)]/15
-                    transition-colors duration-150
-                    ${sizeStyles[size].search}
-                  `}
-                  style={{
-                    background:
-                      "color-mix(in srgb, var(--color-bg-tertiary) 55%, transparent)",
-                  }}
-                  onClick={(event) => event.stopPropagation()}
-                />
-              </div>
-            )}
-
-            {/* Options */}
-            <div
-              ref={optionsListRef}
-              id={listboxId}
-              className="relative max-h-56 overflow-y-auto overscroll-contain py-0.5"
-              role="listbox"
-              aria-label={label || "Dropdown options"}
-            >
-              {filteredOptions.length === 0 ? (
-                <div
-                  className={`${sizeStyles[size].option} text-[var(--color-text-tertiary)] text-center`}
-                >
-                  No options found
-                </div>
-              ) : (
-                <>
-                  <div
-                    aria-hidden="true"
-                    className="absolute left-1 right-1 rounded-[calc(var(--radius-md)-2px)] pointer-events-none"
-                    style={{
-                      ...selectionSurface,
-                      top: indicator.top,
-                      height: indicator.height,
-                      opacity: isOpen && indicator.visible ? 1 : 0,
-                      transform: `translateY(0)`,
-                      transition:
-                        "top 240ms cubic-bezier(0.2, 0.8, 0.2, 1), height 180ms ease, opacity 140ms ease",
-                    }}
-                  />
-
-                  {filteredOptions.map((option, index) => {
-                    const isSelected = option.value === selectedValue;
-                    const isActive = index === activeIndex;
-
-                    return (
-                      <div
-                        key={option.value}
-                        id={`${dropdownId}-option-${index}`}
-                        data-option-index={index}
-                        role="option"
-                        aria-selected={isSelected}
-                        aria-disabled={option.disabled || undefined}
-                        onClick={() => selectOption(option)}
-                        onMouseEnter={() => {
-                          if (!option.disabled) setActiveIndex(index);
-                        }}
-                        className={`
-                          relative z-[1] w-full flex items-center gap-2 text-left
-                          rounded-[calc(var(--radius-md)-2px)]
-                          ${sizeStyles[size].option}
-                          transition-colors duration-150
-                          ${
-                            option.disabled
-                              ? "opacity-40 cursor-not-allowed"
-                              : "cursor-pointer"
-                          }
-                          ${
-                            isSelected
-                              ? "text-[var(--color-primary)]"
-                              : "text-[var(--color-text-primary)]"
-                          }
-                          ${
-                            isActive
-                              ? ""
-                              : "hover:bg-[var(--color-bg-elevated)]/30"
-                          }
-                        `}
-                      >
-                        {option.icon && (
-                          <span
-                            className="flex-shrink-0 inline-flex"
-                            aria-hidden="true"
-                          >
-                            {option.icon}
-                          </span>
-                        )}
-                        <span className="min-w-0 flex-1 truncate" dir="auto">
-                          {option.label}
-                        </span>
-                        {isSelected && (
-                          <span
-                            className="ml-auto text-[var(--color-primary)] flex-shrink-0"
-                            aria-hidden="true"
-                          >
-                            <svg
-                              className={`${iconSizes[size]} opacity-90`}
-                              fill="none"
-                              viewBox="0 0 24 24"
-                              stroke="currentColor"
-                              strokeWidth={2.5}
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                d="M5 13l4 4L19 7"
-                              />
-                            </svg>
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </>
-              )}
-            </div>
-          </div>
+          {typeof document !== "undefined" && createPortal(menu, document.body)}
         </div>
 
         {/* Helper Text / Error Message */}
