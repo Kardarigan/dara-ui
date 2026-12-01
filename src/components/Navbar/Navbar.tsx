@@ -83,6 +83,72 @@ const SurfaceLayer: React.FC<{
   />
 );
 
+// ============================================
+// GLIDE HOVER
+// ============================================
+
+interface GlidePillState {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  visible: boolean;
+  animate: boolean;
+}
+
+const useGlide = () => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pill, setPill] = useState<GlidePillState>({
+    left: 0,
+    top: 0,
+    width: 0,
+    height: 0,
+    visible: false,
+    animate: false,
+  });
+
+  const show = useCallback(
+    (e: React.MouseEvent<HTMLElement> | React.FocusEvent<HTMLElement>) => {
+      const el = e.currentTarget;
+      const next = {
+        left: el.offsetLeft,
+        top: el.offsetTop,
+        width: el.offsetWidth,
+        height: el.offsetHeight,
+      };
+      setPill((prev) => ({ ...next, visible: true, animate: prev.visible }));
+    },
+    [],
+  );
+
+  const hide = useCallback(() => {
+    setPill((prev) => ({ ...prev, visible: false, animate: false }));
+  }, []);
+
+  return { ref, pill, show, hide };
+};
+
+const GlidePill: React.FC<{ pill: GlidePillState }> = ({ pill }) => (
+  <span
+    aria-hidden="true"
+    className="pointer-events-none absolute rounded-full"
+    style={{
+      left: pill.left,
+      top: pill.top,
+      width: pill.width,
+      height: pill.height,
+      opacity: pill.visible ? 1 : 0,
+      background:
+        "color-mix(in srgb, var(--color-bg-elevated) 70%, transparent)",
+      border: "1px solid var(--glass-border-strong)",
+      boxShadow: "inset 0 1px 0 var(--glass-highlight)",
+      transition: pill.animate
+        ? "left 320ms cubic-bezier(0.22, 1, 0.36, 1), top 320ms cubic-bezier(0.22, 1, 0.36, 1), width 320ms cubic-bezier(0.22, 1, 0.36, 1), height 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease"
+        : "opacity 180ms ease",
+    }}
+  />
+);
+
 export const Navbar: React.FC<NavbarProps> = ({
   brand,
   links = [],
@@ -115,6 +181,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   const navbarRef = useRef<HTMLElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const mobileMenuRef = useRef<HTMLDivElement>(null);
+
+  const primaryGlide = useGlide();
+  const secondaryGlide = useGlide();
 
   // RTL detection
   const isRTL =
@@ -347,7 +416,13 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             <div className="relative z-[1] flex items-center gap-1">
               {/* Desktop links */}
-              <div className="hidden md:flex items-center gap-1">
+              <div
+                ref={primaryGlide.ref}
+                className="relative hidden md:flex items-center gap-1"
+                onMouseLeave={primaryGlide.hide}
+                onBlur={primaryGlide.hide}
+              >
+                <GlidePill pill={primaryGlide.pill} />
                 {links.map((link, index) => {
                   const active = isLinkActive(link);
                   return (
@@ -355,17 +430,19 @@ export const Navbar: React.FC<NavbarProps> = ({
                       key={index}
                       href={link.href}
                       className={`
+                        relative z-[1]
                         px-4 py-1.5 rounded-full text-sm font-medium
                         transition-all duration-180
                         flex items-center gap-2
-                        hover:-translate-y-0.5
                         ${
                           active
                             ? "bg-[var(--color-primary-solid)] !text-white shadow-[var(--shadow-glow-primary)] hover:bg-[var(--color-primary-hover)]"
-                            : "!text-[var(--color-text-secondary)] hover:!text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)]/30"
+                            : "!text-[var(--color-text-secondary)] hover:!text-[var(--color-text-primary)]"
                         }
                       `}
                       onClick={handleLinkClick}
+                      onMouseEnter={primaryGlide.show}
+                      onFocus={primaryGlide.show}
                     >
                       {link.icon && (
                         <span className="flex-shrink-0">{link.icon}</span>
@@ -513,23 +590,29 @@ export const Navbar: React.FC<NavbarProps> = ({
               `}
             >
               <div
-                className="flex items-center justify-center gap-1 rounded-full px-2 py-1.5"
+                ref={secondaryGlide.ref}
+                className="relative flex items-center justify-center gap-1 rounded-full px-2 py-1.5"
                 style={glassSurface}
+                onMouseLeave={secondaryGlide.hide}
+                onBlur={secondaryGlide.hide}
               >
+                <GlidePill pill={secondaryGlide.pill} />
                 {secondaryLinks.map((link, index) => (
                   <a
                     key={index}
                     href={link.href}
                     className={`
+                      relative z-[1]
                       px-3 py-1 rounded-full text-xs font-medium transition-all duration-180 flex items-center gap-1.5
-                      hover:-translate-y-0.5
                       ${
                         link.active
                           ? "bg-[var(--color-primary-solid)] !text-white shadow-[var(--shadow-glow-primary)]"
-                          : "!text-[var(--color-text-tertiary)] hover:!text-[var(--color-text-primary)] hover:bg-[var(--color-bg-elevated)]/30"
+                          : "!text-[var(--color-text-tertiary)] hover:!text-[var(--color-text-primary)]"
                       }
                     `}
                     onClick={handleLinkClick}
+                    onMouseEnter={secondaryGlide.show}
+                    onFocus={secondaryGlide.show}
                   >
                     {link.icon && (
                       <span className="flex-shrink-0">{link.icon}</span>
