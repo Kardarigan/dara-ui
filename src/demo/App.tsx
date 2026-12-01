@@ -6,6 +6,7 @@ import {
   Footer,
   GlowBackdrop,
   GradientRing,
+  Globe,
   I18nProvider,
   LanguageChanger,
   Matrix,
@@ -56,9 +57,14 @@ const backgroundValues = [
   "rain",
   "tetris",
   "matrix",
+  "globe",
   "glow",
   "none",
 ] as const;
+
+const controlBackgrounds = ["rain", "tetris", "matrix", "globe", "glow"];
+
+const soundBackgrounds = ["rain", "tetris", "matrix", "globe"];
 
 const STORYBOOK_URL = import.meta.env.DEV
   ? "http://localhost:6006"
@@ -107,6 +113,8 @@ const toTetrisCount = (density: number) => Math.round(8 + density * 0.4);
 
 const toMatrixDensity = (density: number) => 0.15 + density * 0.008;
 
+const toGlobeCount = (density: number) => Math.round(1600 + density * 40);
+
 const toGlowIntensity = (density: number) => 0.1 + density * 0.005;
 
 const toBlur = (value: number) => Math.round(value * 0.2);
@@ -127,6 +135,8 @@ function Shell() {
   const [blur, setBlur] = useState(10);
   const activeSection = useActiveSection(sectionIds);
 
+  const hasSound = soundBackgrounds.includes(background);
+
   const sections = useMemo(
     () =>
       sectionIds.map((id) => ({
@@ -140,13 +150,9 @@ function Shell() {
     () =>
       backgroundValues.map((value) => ({
         value,
-        label:
-          value === "rain" ||
-          value === "glow" ||
-          value === "tetris" ||
-          value === "matrix"
-            ? t(`demoControls.${value}`)
-            : t(`demo.backgrounds.${value}`),
+        label: controlBackgrounds.includes(value)
+          ? t(`demoControls.${value}`)
+          : t(`demo.backgrounds.${value}`),
       })),
     [t],
   );
@@ -189,6 +195,8 @@ function Shell() {
           opacity={opacity / 100}
           count={toTetrisCount(density)}
           blur={toBlur(blur)}
+          sound={sound}
+          volume={volume / 100}
         />
       )}
       {background === "matrix" && (
@@ -196,6 +204,17 @@ function Shell() {
           opacity={opacity / 100}
           density={toMatrixDensity(density)}
           blur={toBlur(blur)}
+          sound={sound}
+          volume={volume / 100}
+        />
+      )}
+      {background === "globe" && (
+        <Globe
+          opacity={opacity / 100}
+          count={toGlobeCount(density)}
+          blur={toBlur(blur)}
+          sound={sound}
+          volume={volume / 100}
         />
       )}
       {background === "glow" && (
@@ -251,13 +270,15 @@ function Shell() {
               />
             </div>
             {background === "rain" && (
+              <Switch
+                label={t("demoControls.lightning")}
+                checked={lightning}
+                onCheckedChange={setLightning}
+                glow
+              />
+            )}
+            {hasSound && (
               <>
-                <Switch
-                  label={t("demoControls.lightning")}
-                  checked={lightning}
-                  onCheckedChange={setLightning}
-                  glow
-                />
                 <Switch
                   label={t("demoControls.sound")}
                   checked={sound}
