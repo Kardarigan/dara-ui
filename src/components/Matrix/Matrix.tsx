@@ -3,6 +3,8 @@ import {
   backgroundLayerStyle,
   backgroundCanvasStyle,
 } from "../shared/backgroundLayer";
+import { useBackgroundAudio } from "../shared/useBackgroundAudio";
+import { createMatrixAudio } from "./matrixAudio";
 
 export interface MatrixProps {
   /**
@@ -40,6 +42,17 @@ export interface MatrixProps {
    * @default [9, 24]
    */
   speedRange?: [number, number];
+  /**
+   * Synthesized digital hum and data chirps, density follows the stream share and closeness follows opacity
+   * Starts after the first user interaction when the browser requires it
+   * @default false
+   */
+  sound?: boolean;
+  /**
+   * Sound volume (0-1)
+   * @default 0.5
+   */
+  volume?: number;
   /**
    * Additional className
    */
@@ -98,6 +111,7 @@ const resolveToken = (value: string): string => {
  * - Dark background painted under the rain
  * - Density, layer opacity and blur control
  * - Glyphs keep flickering while they fall
+ * - Optional synthesized digital hum and data chirps, no audio files
  * - Pauses while the tab is hidden and respects reduced motion
  * - Sized by its own fixed box, so it can never stretch the page
  */
@@ -110,6 +124,8 @@ export const Matrix: React.FC<MatrixProps> = React.memo(
     blur = 0,
     size = 16,
     speedRange = DEFAULT_SPEED,
+    sound = false,
+    volume = 0.5,
     className = "",
   }) => {
     const wrapperRef = useRef<HTMLDivElement>(null);
@@ -118,6 +134,16 @@ export const Matrix: React.FC<MatrixProps> = React.memo(
     // Keep latest config in a ref so the render loop never restarts
     const cfg = useRef({ color, background, density, speedRange });
     cfg.current = { color, background, density, speedRange };
+
+    const audioRef = useBackgroundAudio(createMatrixAudio, sound, volume);
+
+    useEffect(() => {
+      audioRef.current?.setIntensity(density);
+    }, [audioRef, density, sound]);
+
+    useEffect(() => {
+      audioRef.current?.setPresence(opacity);
+    }, [audioRef, opacity, sound]);
 
     useEffect(() => {
       const wrapper = wrapperRef.current;

@@ -13,12 +13,16 @@ const meta: Meta<typeof Matrix> = {
     opacity: { control: { type: "range", min: 0, max: 1, step: 0.05 } },
     blur: { control: { type: "number", min: 0, max: 40 } },
     size: { control: { type: "number", min: 10, max: 32 } },
+    sound: { control: "boolean" },
+    volume: { control: { type: "range", min: 0, max: 1, step: 0.05 } },
   },
   args: {
     density: 0.6,
     opacity: 0.8,
     blur: 0,
     size: 16,
+    sound: false,
+    volume: 0.5,
   },
 };
 
@@ -35,6 +39,15 @@ const Stage = ({ children }: { children: React.ReactNode }) => (
 );
 
 export const Default: Story = {
+  render: (args) => (
+    <Stage>
+      <Matrix {...args} />
+    </Stage>
+  ),
+};
+
+export const WithSound: Story = {
+  args: { sound: true },
   render: (args) => (
     <Stage>
       <Matrix {...args} />
