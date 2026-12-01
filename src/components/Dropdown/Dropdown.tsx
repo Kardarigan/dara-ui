@@ -100,19 +100,8 @@ export interface DropdownProps {
 // ============================================
 // GLASS SURFACE
 // ============================================
-const menuSurface: React.CSSProperties = {
-  backgroundColor: "var(--color-bg-secondary)",
-  background: "color-mix(in srgb, var(--color-bg-secondary) 95%, transparent)",
-  backdropFilter: "blur(14px) saturate(130%)",
-  WebkitBackdropFilter: "blur(14px) saturate(130%)",
-  border: "1px solid var(--glass-border-strong)",
-  outline: "1px solid var(--glass-outline)",
-  boxShadow:
-    "0 8px 26px color-mix(in srgb, var(--shadow-color) 22%, transparent), inset 0 1px 0 var(--glass-highlight)",
-};
-
 const selectionSurface: React.CSSProperties = {
-  background: "var(--glass-bg)",
+  background: "color-mix(in srgb, var(--color-bg-elevated) 55%, transparent)",
   border: "1px solid var(--glass-border-strong)",
 };
 
@@ -605,11 +594,10 @@ export const Dropdown = React.forwardRef<HTMLDivElement, DropdownProps>(
           <div
             aria-hidden={!isOpen}
             className={`
+              glass
               z-50 absolute w-full
               ${menuPlacement === "bottom" ? "top-full mt-1.5" : "bottom-full mb-1.5"}
               rounded-[var(--radius-md)] p-1.5
-              transition-[opacity,transform,visibility] duration-200
-              ease-[var(--ease-in-out)]
               ${
                 isOpen
                   ? "opacity-100 translate-y-0 scale-100 visible pointer-events-auto"
@@ -621,10 +609,13 @@ export const Dropdown = React.forwardRef<HTMLDivElement, DropdownProps>(
               }
             `}
             style={{
-              ...menuSurface,
+              position: "absolute",
               zIndex: 50,
+              borderRadius: "var(--radius-md)",
               transformOrigin:
                 menuPlacement === "bottom" ? "top center" : "bottom center",
+              transition:
+                "opacity 200ms var(--ease-in-out), transform 200ms var(--ease-in-out), visibility 200ms var(--ease-in-out)",
             }}
           >
             {/* Search Input */}
