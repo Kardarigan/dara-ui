@@ -16,6 +16,7 @@ import {
   Range,
   SocialMedia,
   Switch,
+  Tetris,
   ThemeChanger,
   ThemeProvider,
   ToastProvider,
@@ -52,6 +53,7 @@ const backgroundValues = [
   "topography",
   "particles",
   "rain",
+  "tetris",
   "glow",
   "none",
 ] as const;
@@ -95,9 +97,11 @@ const languages: LanguageOption[] = [
 
 const toLineCount = (density: number) => Math.round(6 + (density / 100) * 34);
 
-const toParticleCount = (density: number) => Math.round(10 + density * 2);
+const toParticleCount = (density: number) => Math.round(200 + density * 5);
 
 const toRainCount = (density: number) => Math.round(60 + density * 7);
+
+const toTetrisCount = (density: number) => Math.round(8 + density * 0.4);
 
 const toGlowIntensity = (density: number) => 0.1 + density * 0.005;
 
@@ -114,9 +118,9 @@ function Shell() {
   const [lightning, setLightning] = useState(false);
   const [sound, setSound] = useState(false);
   const [volume, setVolume] = useState(50);
-  const [opacity, setOpacity] = useState(50);
-  const [density, setDensity] = useState(35);
-  const [blur, setBlur] = useState(0);
+  const [opacity, setOpacity] = useState(30);
+  const [density, setDensity] = useState(25);
+  const [blur, setBlur] = useState(10);
   const activeSection = useActiveSection(sectionIds);
 
   const sections = useMemo(
@@ -133,7 +137,7 @@ function Shell() {
       backgroundValues.map((value) => ({
         value,
         label:
-          value === "rain" || value === "glow"
+          value === "rain" || value === "glow" || value === "tetris"
             ? t(`demoControls.${value}`)
             : t(`demo.backgrounds.${value}`),
       })),
@@ -171,6 +175,13 @@ function Shell() {
           lightning={lightning}
           sound={sound}
           volume={volume / 100}
+        />
+      )}
+      {background === "tetris" && (
+        <Tetris
+          opacity={opacity / 100}
+          count={toTetrisCount(density)}
+          blur={toBlur(blur)}
         />
       )}
       {background === "glow" && (

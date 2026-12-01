@@ -162,6 +162,9 @@ export type { ParticlesProps } from "./components/Particles/Particles";
 export { Rain } from "./components/Rain/Rain";
 export type { RainProps } from "./components/Rain/Rain";
 
+export { Tetris } from "./components/Tetris/Tetris";
+export type { TetrisProps } from "./components/Tetris/Tetris";
+
 export { Topography } from "./components/Topography/Topography";
 export type { TopographyProps } from "./components/Topography/Topography";
 
