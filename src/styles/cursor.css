@@ -30,8 +30,10 @@ html[data-dara-cursor]
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(
     [type="button"]
   ):not([type="submit"]),
-html[data-dara-cursor] textarea {
-  cursor: text;
+html[data-dara-cursor] textarea,
+html[data-dara-cursor] [contenteditable=""],
+html[data-dara-cursor] [contenteditable="true"] {
+  cursor: var(--dara-cursor-text, text);
 }
 
 /* ----- Disabled ----- */
