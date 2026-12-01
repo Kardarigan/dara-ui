@@ -3,6 +3,7 @@
 // ========================================
 
 import { startGlowLayer } from "./components/shared/glowLayer";
+import { applyDefaultFavicon } from "./components/shared/defaultFavicon";
 
 // ----- Core Components -----
 export { Button } from "./components/Button/Button";
@@ -218,6 +219,11 @@ export {
 } from "./components/shared/glowLayer";
 
 startGlowLayer();
+
+// ----- Default Favicon -----
+export { applyDefaultFavicon } from "./components/shared/defaultFavicon";
+
+applyDefaultFavicon();
 
 // ----- Metadata -----
 export const version = "0.6.0";
